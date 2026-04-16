@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Už jsi zaplatil školné?</title>
+    <style>
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            background: #050505; color: white; 
+            font-family: 'Arial Black', Gadget, sans-serif;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #main-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100%;
+            width: 100%;
+            padding-top: 80px; 
+        }
+
+        canvas { 
+            display: block; 
+            box-shadow: 0 0 50px rgba(0, 150, 255, 0.4); 
+            border: 4px solid #333;
+            max-width: 98vw;
+            border-radius: 8px;
+        }
+        
+        #ui { 
+            position: absolute; top: 0; left: 0; width: 100%;
+            background: rgba(0,0,0,0.9); padding: 15px 0; 
+            border-bottom: 3px solid #00ff00; z-index: 10; 
+            display: flex; justify-content: space-around; align-items: center;
+            box-shadow: 0 5px 20px rgba(0,255,0,0.2);
+        }
+        
+        #score-container { font-size: 3em; font-weight: 900; color: #ffff00; text-shadow: 2px 2px #ff0000; }
+        #player-info { font-size: 1.5em; color: #0f0; display: flex; align-items: center; }
+        #player-icon { width: 50px; height: 50px; border-radius: 50%; border: 3px solid #0f0; margin-right: 15px; }
+
+        .overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0, 0, 0, 0.98); backdrop-filter: blur(15px); 
+            z-index: 100; display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; text-align: center; padding: 20px; 
+        }
+        
+        .btn { 
+            padding: 30px 80px; font-size: 3em; font-weight: 900; 
+            color: white; background: linear-gradient(45deg, #00aa00, #00ff00); 
+            border: none; border-radius: 80px; 
+            cursor: pointer; box-shadow: 0 0 40px rgba(0, 255, 0, 0.6); 
+            transition: 0.2s; text-transform: uppercase; 
+        }
+        .btn:hover { transform: scale(1.1); box-shadow: 0 0 60px rgba(0, 255, 0, 0.8); }
+
+        #enemy-list { display: flex; gap: 40px; margin: 40px 0; flex-wrap: wrap; justify-content: center; }
+        .enemy-card { display: flex; flex-direction: column; align-items: center; width: 220px; }
+        .enemy-card img { width: 180px; height: 180px; border: 8px solid #ff0000; border-radius: 50%; object-fit: cover; margin-bottom: 20px; box-shadow: 0 0 30px rgba(255,0,0,0.5); }
+        .enemy-card span { font-weight: 900; color: #ff4444; font-size: 2.2em; text-shadow: 2px 2px black; }
+
+        h2.tutorial-title { font-size: 3.5em; color: #00ffff; margin-bottom: 20px; text-transform: uppercase; text-shadow: 4px 4px #000, 0 0 20px #00ffff; }
+        h1.main-title { font-size: 6em; margin-bottom: 10px; color: #fff; animation: mainPulse 2s infinite ease-in-out; text-align: center; line-height: 1; }
+        .joke-subtitle { font-size: 2.5em; color: #ff4444; margin-bottom: 50px; font-weight: bold; text-transform: uppercase; }
+
+        @keyframes mainPulse {
+            0%, 100% { transform: scale(1); text-shadow: 0 0 30px #f00, 0 0 60px #f00; }
+            50% { transform: scale(1.05); text-shadow: 0 0 50px #ff0, 0 0 80px #ff0; }
+        }
+
+        #joystick-zone { width: 100%; flex-grow: 1; display: flex; justify-content: center; align-items: center; }
+        #joystick-container { width: 220px; height: 220px; background: rgba(255, 255, 255, 0.05); border: 5px solid rgba(0, 255, 0, 0.3); border-radius: 50%; position: relative; touch-action: none; }
+        #joystick-knob { position: absolute; top: 50%; left: 50%; width: 100px; height: 100px; background: radial-gradient(circle, #00ff00, #008800); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 30px rgba(0, 255, 0, 0.8); pointer-events: none; }
+
+        #gameover-photo { width: 300px; height: 300px; border: 15px solid #ff0000; border-radius: 50%; margin-bottom: 30px; object-fit: cover; box-shadow: 0 0 50px red; }
+        .big-text { font-size: 4em; font-weight: 900; line-height: 1.2; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div id="score-container">BODY: <span id="score">0</span></div>
+        <div id="player-info">
+            <img id="player-icon" src="hrac1.png">
+            <span>TY</span>
+        </div>
+    </div>
+
+    <div id="main-wrapper">
+        <canvas id="gameCanvas"></canvas>
+        <div id="joystick-zone">
+            <div id="joystick-container">
+                <div id="joystick-knob"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="start-menu" class="overlay">
+        <h1 class="main-title">UŽ JSI ZAPLATIL<br>ŠKOLNÉ?</h1>
+        <p class="joke-subtitle">OBTÍŽNOST: BRUTÁLNÍ</p>
+        <button class="btn" onclick="showTutorial()">HRÁT</button>
+    </div>
+
+    <div id="tutorial-menu" class="overlay" style="display: none;">
+        <h2 class="tutorial-title">POKUD TĚ CHYTÍ, MUSÍŠ ZAPLATIT ŠKOLNÉ!</h2>
+        <div id="enemy-list"></div>
+        <button class="btn" onclick="startGame()">ROZUMÍM!</button>
+    </div>
+
+    <div id="win-screen" class="overlay" style="display: none; background: rgba(0, 50, 0, 0.98);" onclick="location.reload()">
+        <div class="big-text" style="color: #00ff00; text-shadow: 0 0 30px #0f0;">
+            VYHRÁL JSI!<br>
+            <span style="color: white; font-size: 0.8em;">NEMUSÍŠ PLATIT ŠKOLNÉ!</span>
+        </div>
+        <p style="font-size: 1.5em; margin-top: 40px;">Klikni pro novou hru</p>
+    </div>
+
+    <div id="gameover" class="overlay" style="display: none;" onclick="location.reload()">
+        <img id="gameover-photo" src="">
+        <div class="big-text">
+            <span id="vrah-jmeno" style="color:#ffff00; text-shadow: 3px 3px #000;">...</span><br>
+            <span id="gender-text" style="color: white;">TĚ DOSTAL(A)!</span><br>
+            <span style="color: #ff0000; font-size: 0.5em; display: block; margin-top: 20px;">MUSÍŠ ZAPLATIT ŠKOLNÉ!</span>
+        </div>
+    </div>
+
+    <script>
+        const hracSrc = 'hrac1.png';
+        const infoUtocniku = {
+            'duch1.jpg': { jmeno: 'BOBKOVÁ', gender: 'F' },
+            'duch2.jpg': { jmeno: 'TERČ', gender: 'M' },
+            'duch3.jpg': { jmeno: 'VRBOVÁ', gender: 'F' },
+            'duch4.jpg': { jmeno: 'TERČOVÁ', gender: 'F' }
+        };
+        const seznamUtocniku = Object.keys(infoUtocniku);
+        
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        let tileSize, score = 0, isGameOver = false, isStarted = false, lastTime = 0, dotsRemaining = 0;
+        const moveInterval = 160;
+
+        const mazeMap = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+            [1,1,1,1,0,1,1,1,2,1,2,1,1,1,0,1,1,1,1],
+            [1,1,1,1,0,1,2,2,2,2,2,2,2,1,0,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+        let maze = JSON.parse(JSON.stringify(mazeMap));
+
+        maze.forEach(row => row.forEach(cell => { if(cell === 0) dotsRemaining++; }));
+
+        const hracImg = new Image(); hracImg.src = hracSrc;
+        let ghosts = seznamUtocniku.map((src, i) => {
+            let img = new Image(); img.src = src;
+            let startX = (i % 2 === 0) ? 1 : 17;
+            let startY = (i < 2) ? 1 : 9;
+            return { x: startX, y: startY, dir: 'L', img: img, src: src, jmeno: infoUtocniku[src].jmeno, gender: infoUtocniku[src].gender };
+        });
+
+        let player = { x: 9, y: 7, dir: null, nextDir: null };
+
+        function showTutorial() {
+            document.getElementById("start-menu").style.display = "none";
+            const enemyList = document.getElementById("enemy-list");
+            enemyList.innerHTML = ""; 
+            seznamUtocniku.forEach(src => {
+                const card = document.createElement("div");
+                card.className = "enemy-card";
+                card.innerHTML = `<img src="${src}"><span>${infoUtocniku[src].jmeno}</span>`;
+                enemyList.appendChild(card);
+            });
+            document.getElementById("tutorial-menu").style.display = "flex";
+        }
+
+        function startGame() {
+            document.getElementById("tutorial-menu").style.display = "none";
+            isStarted = true;
+            resize();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resize() {
+            const ww = window.innerWidth;
+            const wh = window.innerHeight;
+            tileSize = Math.floor(Math.min(ww / 19.5, (wh - 350) / 11.5));
+            canvas.width = 19 * tileSize; canvas.height = 11 * tileSize;
+            draw();
+        }
+        window.onresize = resize; resize();
+
+        document.onkeydown = (e) => {
+            if(e.key === "ArrowLeft") player.nextDir = "L";
+            if(e.key === "ArrowRight") player.nextDir = "R";
+            if(e.key === "ArrowUp") player.nextDir = "U";
+            if(e.key === "ArrowDown") player.nextDir = "D";
+            if(e.key.startsWith("Arrow")) e.preventDefault();
+        };
+
+        function gameLoop(timestamp) {
+            if (!isStarted || isGameOver) return;
+            if (timestamp - lastTime >= moveInterval) {
+                update();
+                lastTime = timestamp;
+            }
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            if (player.nextDir) {
+                let tx = player.x, ty = player.y;
+                if(player.nextDir === "L") tx--; if(player.nextDir === "R") tx++; if(player.nextDir === "U") ty--; if(player.nextDir === "D") ty++;
+                if(maze[ty] && maze[ty][tx] !== 1) { player.dir = player.nextDir; player.nextDir = null; }
+            }
+            let nx = player.x, ny = player.y;
+            if(player.dir === "L") nx--; if(player.dir === "R") nx++; if(player.dir === "U") ny--; if(player.dir === "D") ny++;
+            if(maze[ny] && maze[ny][nx] !== 1) { player.x = nx; player.y = ny; }
+            
+            if(maze[player.y] && maze[player.y][player.x] === 0) { 
+                maze[player.y][player.x] = 2; 
+                score += 10; 
+                dotsRemaining--;
+                document.getElementById("score").innerText = score;
+
+                if(dotsRemaining <= 0) {
+                    isGameOver = true;
+                    document.getElementById("win-screen").style.display = "flex";
+                }
+            }
+
+            ghosts.forEach(g => {
+                if(Math.random() < 0.15) g.dir = ["L","R","U","D"][Math.floor(Math.random()*4)];
+                let gnx = g.x, gny = g.y;
+                if(g.dir === "L") gnx--; else if(g.dir === "R") gnx++; else if(g.dir === "U") gny--; else if(g.dir === "D") gny++;
+                if(maze[gny] && maze[gny][gnx] !== 1) { g.x = gnx; g.y = gny; } 
+                else { g.dir = ["L","R","U","D"][Math.floor(Math.random()*4)]; }
+
+                if(player.x === g.x && player.y === g.y) {
+                    isGameOver = true;
+                    document.getElementById("gameover-photo").src = g.src;
+                    document.getElementById("vrah-jmeno").innerText = g.jmeno;
+                    document.getElementById("gender-text").innerText = (g.gender === 'F') ? "TĚ DOSTALA!" : "TĚ DOSTAL!";
+                    document.getElementById("gameover").style.display = "flex";
+                }
+            });
+        }
+
+        function drawCircularImage(img, x, y, size, borderColor) {
+            ctx.save();
+            ctx.shadowBlur = 15; ctx.shadowColor = borderColor;
+            ctx.beginPath(); ctx.arc(x + size/2, y + size/2, size/2, 0, Math.PI * 2); ctx.clip();
+            ctx.drawImage(img, x, y, size, size);
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(x + size/2, y + size/2, size/2 - 2, 0, Math.PI * 2);
+            ctx.strokeStyle = borderColor; ctx.lineWidth = 4; ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function draw() {
+            ctx.fillStyle = "#050505"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            for(let r=0; r<maze.length; r++) {
+                for(let c=0; c<maze[r].length; c++) {
+                    let x = c*tileSize, y = r*tileSize;
+                    if(maze[r][c] === 1) { 
+                        ctx.fillStyle = "#1a1a2e"; ctx.fillRect(x+2, y+2, tileSize-4, tileSize-4); 
+                        ctx.strokeStyle = "#4d4dff"; ctx.lineWidth = 2; ctx.strokeRect(x+4, y+4, tileSize-8, tileSize-8);
+                    }
+                    else if(maze[r][c] === 0) { 
+                        ctx.fillStyle = "#fff"; ctx.shadowBlur = 10; ctx.shadowColor = "white";
+                        ctx.beginPath(); ctx.arc(x+tileSize/2, y+tileSize/2, tileSize*0.12, 0, 7); ctx.fill(); 
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+            if(hracImg.complete) drawCircularImage(hracImg, player.x*tileSize+4, player.y*tileSize+4, tileSize-8, "#00ff00");
+            ghosts.forEach(g => { if(g.img.complete) drawCircularImage(g.img, g.x*tileSize+4, g.y*tileSize+4, tileSize-8, "#ff0000"); });
+        }
+
+        const joystick = document.getElementById('joystick-container');
+        const knob = document.getElementById('joystick-knob');
+
+        const handleInput = (e) => {
+            if (e.cancelable) e.preventDefault();
+            const input = e.touches ? e.touches[0] : e;
+            const rect = joystick.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            let dx = input.clientX - cx;
+            let dy = input.clientY - cy;
+            const dist = Math.min(rect.width / 2 - 10, Math.sqrt(dx*dx + dy*dy));
+            const angle = Math.atan2(dy, dx);
+            knob.style.transform = `translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px))`;
+
+            if (dist > 30) {
+                if (Math.abs(dx) > Math.abs(dy)) player.nextDir = dx > 0 ? "R" : "L";
+                else player.nextDir = dy > 0 ? "D" : "U";
+            }
+        };
+
+        const resetJoystick = () => { knob.style.transform = `translate(-50%, -50%)`; };
+        joystick.addEventListener('touchstart', handleInput);
+        joystick.addEventListener('touchmove', handleInput);
+        joystick.addEventListener('touchend', resetJoystick);
+        joystick.addEventListener('mousedown', (e) => {
+            handleInput(e);
+            const move = (me) => handleInput(me);
+            const up = () => { window.removeEventListener('mousemove', move); resetJoystick(); };
+            window.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', up, {once:true});
+        });
+    </script>
+</body>
+</html>
